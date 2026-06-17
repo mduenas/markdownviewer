@@ -108,7 +108,7 @@ xcodebuild archive \
   -destination "generic/platform=iOS" \
   CODE_SIGN_STYLE=Automatic \
   DEVELOPMENT_TEAM=A8AAE5A4T6 \
-  | grep -E "^(error:|warning: .*(error|cannot)|Build succeeded|** ARCHIVE|Archive Succeeded)" || true
+  | grep -E '^(error:|warning: .*(error|cannot)|Build succeeded|\*\* ARCHIVE|Archive Succeeded)' || true
 
 if [[ ! -d "$ARCHIVE_PATH" ]]; then
   echo "Archive not found at $ARCHIVE_PATH" >&2
@@ -130,7 +130,7 @@ xcodebuild -exportArchive \
   -authenticationKeyPath "$ASC_API_KEY_PATH" \
   -authenticationKeyID "$ASC_API_KEY_ID" \
   -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
-  | grep -E "^(error:|Export succeeded|** EXPORT)" || true
+  | grep -E '^(error:|Export succeeded|\*\* EXPORT)' || true
 
 IPA_PATH="$(find "$EXPORT_DIR" -name '*.ipa' | sort | tail -1)"
 if [[ -z "$IPA_PATH" ]]; then
