@@ -102,30 +102,6 @@ fun App() {
             val storage = rememberKeyValueStorage()
             val recentRepository = remember(storage) { RecentItemsRepository(storage) }
 
-            // Load fontScale preference on start, and check initial content
-            LaunchedEffect(Unit) {
-                val savedScale = storage.getString("pref_font_scale", "1.0").toFloatOrNull() ?: 1.0f
-                getInitialContent()?.let { initial ->
-                    viewerState = ViewerState(
-                        source = ContentSource.LocalFile(
-                            path = initial.fileName,
-                            name = initial.fileName
-                        ),
-                        content = initial.content,
-                        fontScale = savedScale
-                    )
-                    clearInitialContent()
-                    Analytics.logFileOpened(initial.fileName, "intent")
-                } ?: run {
-                    viewerState = viewerState.copy(fontScale = savedScale)
-                }
-            }
-
-            // Reset scroll position when content changes
-            LaunchedEffect(viewerState.content) {
-                scrollState.scrollTo(0)
-            }
-
             // Helper function to add item to recent and update state
             fun addToRecent(source: ContentSource, content: String? = null) {
                 val item = RecentItem.fromSource(source, content)
@@ -163,6 +139,35 @@ fun App() {
                             Analytics.logError("url_load_failed", error.message ?: "Unknown error")
                         }
                 }
+            }
+
+            // Load fontScale preference on start, and check initial content
+            LaunchedEffect(Unit) {
+                val savedScale = storage.getString("pref_font_scale", "1.0").toFloatOrNull() ?: 1.0f
+                viewerState = viewerState.copy(fontScale = savedScale)
+                getInitialContent()?.let { initial ->
+                    clearInitialContent()
+                    val trimmed = initial.content.trim()
+                    if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+                        // Shared text is a URL — fetch it instead of displaying raw
+                        loadUrl(trimmed)
+                    } else {
+                        viewerState = ViewerState(
+                            source = ContentSource.LocalFile(
+                                path = initial.fileName,
+                                name = initial.fileName
+                            ),
+                            content = initial.content,
+                            fontScale = savedScale
+                        )
+                        Analytics.logFileOpened(initial.fileName, "intent")
+                    }
+                }
+            }
+
+            // Reset scroll position when content changes
+            LaunchedEffect(viewerState.content) {
+                scrollState.scrollTo(0)
             }
 
             // File picker launcher
