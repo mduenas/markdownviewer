@@ -19,22 +19,25 @@ data class RecentItem(
     val type: RecentItemType,
     val path: String,
     val displayName: String,
-    val lastOpened: Long
+    val lastOpened: Long,
+    val cachedContent: String? = null
 ) {
     companion object {
-        fun fromSource(source: ContentSource): RecentItem {
+        fun fromSource(source: ContentSource, cachedContent: String? = null): RecentItem {
             return when (source) {
                 is ContentSource.LocalFile -> RecentItem(
                     type = RecentItemType.FILE,
                     path = source.path,
                     displayName = source.name,
-                    lastOpened = currentTimeMillis()
+                    lastOpened = currentTimeMillis(),
+                    cachedContent = cachedContent
                 )
                 is ContentSource.RemoteUrl -> RecentItem(
                     type = RecentItemType.URL,
                     path = source.url,
                     displayName = source.displayName,
-                    lastOpened = currentTimeMillis()
+                    lastOpened = currentTimeMillis(),
+                    cachedContent = null
                 )
             }
         }

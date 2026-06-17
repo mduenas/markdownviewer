@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "simplemem": {
+      "type": "http",
+      "url": "http://localhost:8000/mcp",
+      "headers": {
+        "Authorization": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiZmEyMGMwNDYtYTQzYi00ZTJjLTlkODYtMDg2M2NhNTVhZDcxIiwidGFibGVfbmFtZSI6Im1lbV9mYTIwYzA0Nl9hNDNiXzRlMmNfOWQ4Nl8wODYzY2E1NWFkNzEiLCJjcmVhdGVkX2F0IjoiMjAyNi0wNC0xMFQxNzozMjoxMi41MzMyNzkiLCJleHAiOjE4MDczOTk5MzJ9.dYw211fg2IBejEOBi_eFdQw6jPKhel6TptTXReK4SqY"
+      }
+    }
+  }
+}

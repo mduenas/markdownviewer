@@ -25,6 +25,8 @@ dependencyResolutionManagement {
             }
         }
         mavenCentral()
+        // Required for compose-webview-multiplatform desktop (JCEF/KCEF)
+        maven("https://jogamp.org/deployment/maven")
     }
 }
 

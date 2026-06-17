@@ -38,13 +38,18 @@ class RecentItemsRepository(
      * Add a new recent item. If it already exists, updates the timestamp.
      */
     fun addRecentItem(item: RecentItem) {
+        val finalItem = if (item.cachedContent != null && item.cachedContent.length >= 500 * 1024) {
+            item.copy(cachedContent = null)
+        } else {
+            item
+        }
         val current = getRecentItems().toMutableList()
 
         // Remove existing item with same path (if any)
-        current.removeAll { it.path == item.path }
+        current.removeAll { it.path == finalItem.path }
 
         // Add new item at the beginning
-        current.add(0, item)
+        current.add(0, finalItem)
 
         // Keep only the most recent items
         val trimmed = current.take(maxItems)

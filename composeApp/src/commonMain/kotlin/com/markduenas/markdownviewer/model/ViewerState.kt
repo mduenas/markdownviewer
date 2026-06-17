@@ -8,7 +8,12 @@ data class ViewerState(
     val content: String = "",
     val isLoading: Boolean = false,
     val error: String? = null,
-    val zoomLevel: Float = 1.0f
+    val zoomLevel: Float = 1.0f,
+    val searchQuery: String = "",
+    val isSearchVisible: Boolean = false,
+    val searchMatchCount: Int = 0,
+    val searchCurrentIndex: Int = 0,
+    val fontScale: Float = 1.0f
 ) {
     /**
      * Returns the display title based on the current source.
