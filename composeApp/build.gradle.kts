@@ -37,6 +37,7 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.ktor.client.android)
             implementation(libs.webview.multiplatform)
+            implementation(libs.androidx.fragment)
         }
 
         iosMain.dependencies {
@@ -120,6 +121,20 @@ val notarizationProperties = Properties().apply {
     }
 }
 
+// Load version properties
+val versionPropertiesFile = rootProject.file("version.properties")
+val versionProperties = Properties().apply {
+    if (versionPropertiesFile.exists()) {
+        load(versionPropertiesFile.inputStream())
+    }
+}
+
+val ciVersionCode = project.findProperty("versionCode")?.toString()?.toIntOrNull()
+val ciVersionName = project.findProperty("versionName")?.toString()
+
+val appVersionCode = ciVersionCode ?: versionProperties.getProperty("versionCode", "6").toInt()
+val appVersionName = ciVersionName ?: versionProperties.getProperty("versionName", "1.0")
+
 android {
     namespace = "com.markduenas.markdownviewer"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
@@ -128,8 +143,8 @@ android {
         applicationId = "com.markduenas.markdownviewer"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
-        versionCode = 6
-        versionName = "1.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     signingConfigs {
