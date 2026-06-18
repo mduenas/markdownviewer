@@ -3,6 +3,7 @@ package com.markduenas.markdownviewer
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import com.markduenas.markdownviewer.BuildConfig
 
 class AndroidPlatform : Platform {
     override val name: String = "Android ${Build.VERSION.SDK_INT}"
@@ -15,7 +16,7 @@ object AppVersionHolder {
     var activityContext: android.app.Activity? = null
 }
 
-actual fun getAppVersion(): String = AppVersionHolder.versionName
+actual fun getAppVersion(): String = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
 
 actual fun getInitialContent(): InitialContent? {
     val content = IntentContentHolder.initialContent
