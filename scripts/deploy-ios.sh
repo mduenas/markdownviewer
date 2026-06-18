@@ -106,6 +106,10 @@ xcodebuild archive \
   -configuration "$CONFIGURATION" \
   -archivePath "$ARCHIVE_PATH" \
   -destination "generic/platform=iOS" \
+  -allowProvisioningUpdates \
+  -authenticationKeyPath "$ASC_API_KEY_PATH" \
+  -authenticationKeyID "$ASC_API_KEY_ID" \
+  -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
   CODE_SIGN_STYLE=Automatic \
   DEVELOPMENT_TEAM=A8AAE5A4T6 \
   | grep -E '^(error:|warning: .*(error|cannot)|Build succeeded|\*\* ARCHIVE|Archive Succeeded)' || true

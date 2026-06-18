@@ -39,27 +39,26 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        handleIntent(intent)
+        // For warm starts, deliver directly via ContentBridge so the running Compose UI reacts
+        handleIntent(intent, warm = true)
     }
 
-    private fun handleIntent(intent: Intent?) {
+    private fun handleIntent(intent: Intent?, warm: Boolean = false) {
         if (intent == null) return
 
         when (intent.action) {
             Intent.ACTION_VIEW -> {
                 intent.data?.let { uri ->
-                    loadContentFromUri(uri)
+                    loadContentFromUri(uri, warm)
                 }
             }
             Intent.ACTION_SEND -> {
                 if (intent.type?.startsWith("text/") == true) {
                     intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)?.let { uri ->
-                        loadContentFromUri(uri)
+                        loadContentFromUri(uri, warm)
                     } ?: run {
-                        // Plain text share
                         intent.getStringExtra(Intent.EXTRA_TEXT)?.let { text ->
-                            IntentContentHolder.initialContent = text
-                            IntentContentHolder.initialFileName = "Shared Text"
+                            deliverContent(text, "Shared Text", warm)
                         }
                     }
                 }
@@ -67,17 +66,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun loadContentFromUri(uri: Uri) {
+    private fun loadContentFromUri(uri: Uri, warm: Boolean = false) {
         try {
             val content = contentResolver.openInputStream(uri)?.use { inputStream ->
                 inputStream.bufferedReader().use(BufferedReader::readText)
             }
             if (content != null) {
-                IntentContentHolder.initialContent = content
-                IntentContentHolder.initialFileName = uri.lastPathSegment ?: "Unknown"
+                deliverContent(content, uri.lastPathSegment ?: "Unknown", warm)
             }
         } catch (e: Exception) {
             e.printStackTrace()
+        }
+    }
+
+    private fun deliverContent(content: String, fileName: String, warm: Boolean) {
+        if (warm) {
+            ContentBridge.deliver(content = content, fileName = fileName)
+        } else {
+            IntentContentHolder.initialContent = content
+            IntentContentHolder.initialFileName = fileName
         }
     }
 }

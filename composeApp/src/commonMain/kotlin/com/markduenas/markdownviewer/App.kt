@@ -37,6 +37,7 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -141,27 +142,41 @@ fun App() {
                 }
             }
 
-            // Load fontScale preference on start, and check initial content
+            // Shared handler: process incoming content whether cold or warm start
+            fun handleIncomingContent(initial: InitialContent) {
+                val trimmed = initial.content.trim()
+                if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
+                    loadUrl(trimmed)
+                } else {
+                    viewerState = ViewerState(
+                        source = ContentSource.LocalFile(
+                            path = initial.fileName,
+                            name = initial.fileName
+                        ),
+                        content = initial.content,
+                        fontScale = viewerState.fontScale
+                    )
+                    Analytics.logFileOpened(initial.fileName, "intent")
+                }
+            }
+
+            // Load fontScale preference on start, and check initial content (cold start)
             LaunchedEffect(Unit) {
                 val savedScale = storage.getString("pref_font_scale", "1.0").toFloatOrNull() ?: 1.0f
                 viewerState = viewerState.copy(fontScale = savedScale)
                 getInitialContent()?.let { initial ->
                     clearInitialContent()
-                    val trimmed = initial.content.trim()
-                    if (trimmed.startsWith("https://") || trimmed.startsWith("http://")) {
-                        // Shared text is a URL — fetch it instead of displaying raw
-                        loadUrl(trimmed)
-                    } else {
-                        viewerState = ViewerState(
-                            source = ContentSource.LocalFile(
-                                path = initial.fileName,
-                                name = initial.fileName
-                            ),
-                            content = initial.content,
-                            fontScale = savedScale
-                        )
-                        Analytics.logFileOpened(initial.fileName, "intent")
-                    }
+                    handleIncomingContent(initial)
+                }
+            }
+
+            // Warm start: listen for content delivered while the app is already running
+            DisposableEffect(Unit) {
+                ContentBridge.setListener { initial ->
+                    handleIncomingContent(initial)
+                }
+                onDispose {
+                    ContentBridge.setListener(null)
                 }
             }
 
