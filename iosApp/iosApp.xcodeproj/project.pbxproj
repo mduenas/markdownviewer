@@ -186,8 +186,8 @@
 				FA58002054F252F8E5D1C9AB /* Frameworks */,
 				7F1C53840A5B267700E4CA94 /* Resources */,
 				2F5042D7C4B78B583D498DEA /* [CP] Embed Pods Frameworks */,
-				FIREBASE_CRASHLYTICS_UPLOAD /* Upload dSYMs to Crashlytics */,
 				91135F68331F1D5B2535DBCC /* Embed Foundation Extensions */,
+				FIREBASE_CRASHLYTICS_UPLOAD /* Upload dSYMs to Crashlytics */,
 			);
 			buildRules = (
 			);
@@ -242,7 +242,6 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				4CE0E9DB96C8562115A848B7 /* Info.plist in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -336,10 +335,11 @@
 			outputFileListPaths = (
 			);
 			outputPaths = (
+				"$(DERIVED_FILE_DIR)/crashlytics-upload-done",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/FirebaseCrashlytics/run\"\n";
+			shellScript = "\"${PODS_ROOT}/FirebaseCrashlytics/run\"\ntouch \"${DERIVED_FILE_DIR}/crashlytics-upload-done\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -446,7 +446,7 @@
 				DEVELOPMENT_TEAM = A8AAE5A4T6;
 				INFOPLIST_FILE = ShareExtension/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.markduenas.markdownviewer.ShareExtension;
+				PRODUCT_BUNDLE_IDENTIFIER = com.markduenas.markdownviewer.markdownviewer.ShareExtension;
 				PRODUCT_NAME = ShareExtension;
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -459,12 +459,16 @@
 			buildSettings = {
 				CLANG_ENABLE_OBJC_WEAK = NO;
 				CODE_SIGN_ENTITLEMENTS = ShareExtension/ShareExtension.entitlements;
-				CODE_SIGN_STYLE = Automatic;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = $(CURRENT_PROJECT_VERSION);
 				DEVELOPMENT_TEAM = A8AAE5A4T6;
 				INFOPLIST_FILE = ShareExtension/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 14.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.markduenas.markdownviewer.ShareExtension;
+				MARKETING_VERSION = $(MARKETING_VERSION);
+				PRODUCT_BUNDLE_IDENTIFIER = com.markduenas.markdownviewer.markdownviewer.ShareExtension;
 				PRODUCT_NAME = ShareExtension;
+				PROVISIONING_PROFILE_SPECIFIER = "Markdown Mermaid markdownviewer ShareExtension AppStore";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
 				SWIFT_VERSION = 5.0;
@@ -480,8 +484,10 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
-				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CODE_SIGN_IDENTITY = "Apple Distribution";
+				CODE_SIGN_STYLE = Manual;
+				PROVISIONING_PROFILE_SPECIFIER = "Markdown Mermaid AppStore";
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -573,7 +579,7 @@
 				CODE_SIGN_ENTITLEMENTS = iosApp/iosApp.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 11;
+				CURRENT_PROJECT_VERSION = 14;
 				DEVELOPMENT_ASSET_PATHS = "\"iosApp/Preview Content\"";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
