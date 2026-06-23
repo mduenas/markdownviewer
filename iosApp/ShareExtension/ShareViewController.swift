@@ -8,15 +8,116 @@ private let pendingFilenameKey = "pending_shared_filename"
 
 class ShareViewController: UIViewController {
 
+    // MARK: - UI
+
+    private let cardView = UIView()
+    private let iconView = UIImageView()
+    private let titleLabel = UILabel()
+    private let subtitleLabel = UILabel()
+    private let activityIndicator = UIActivityIndicatorView(style: .medium)
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        setupBackground()
+        setupCard()
+    }
+
     override func viewDidAppear(_ animated: Bool) {
         super.viewDidAppear(animated)
         extractAndSave()
     }
 
+    private func setupBackground() {
+        view.backgroundColor = UIColor.black.withAlphaComponent(0.4)
+        let tap = UITapGestureRecognizer(target: self, action: #selector(backgroundTapped))
+        view.addGestureRecognizer(tap)
+    }
+
+    private func setupCard() {
+        cardView.backgroundColor = UIColor.systemBackground
+        cardView.layer.cornerRadius = 16
+        cardView.layer.shadowColor = UIColor.black.cgColor
+        cardView.layer.shadowOpacity = 0.15
+        cardView.layer.shadowRadius = 12
+        cardView.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(cardView)
+
+        let config = UIImage.SymbolConfiguration(pointSize: 36, weight: .medium)
+        iconView.image = UIImage(systemName: "doc.text", withConfiguration: config)
+        iconView.tintColor = UIColor.systemOrange
+        iconView.contentMode = .scaleAspectFit
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+
+        titleLabel.text = "Markdown Mermaid"
+        titleLabel.font = UIFont.systemFont(ofSize: 17, weight: .semibold)
+        titleLabel.textAlignment = .center
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        subtitleLabel.text = "Loading…"
+        subtitleLabel.font = UIFont.systemFont(ofSize: 14)
+        subtitleLabel.textColor = UIColor.secondaryLabel
+        subtitleLabel.textAlignment = .center
+        subtitleLabel.numberOfLines = 2
+        subtitleLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        activityIndicator.startAnimating()
+        activityIndicator.translatesAutoresizingMaskIntoConstraints = false
+
+        let stack = UIStackView(arrangedSubviews: [iconView, titleLabel, subtitleLabel, activityIndicator])
+        stack.axis = .vertical
+        stack.spacing = 10
+        stack.alignment = .center
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        cardView.addSubview(stack)
+
+        NSLayoutConstraint.activate([
+            cardView.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            cardView.centerYAnchor.constraint(equalTo: view.centerYAnchor),
+            cardView.widthAnchor.constraint(equalToConstant: 260),
+
+            stack.topAnchor.constraint(equalTo: cardView.topAnchor, constant: 28),
+            stack.bottomAnchor.constraint(equalTo: cardView.bottomAnchor, constant: -28),
+            stack.leadingAnchor.constraint(equalTo: cardView.leadingAnchor, constant: 20),
+            stack.trailingAnchor.constraint(equalTo: cardView.trailingAnchor, constant: -20),
+
+            iconView.widthAnchor.constraint(equalToConstant: 48),
+            iconView.heightAnchor.constraint(equalToConstant: 48),
+        ])
+    }
+
+    private func showSuccess(_ message: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.activityIndicator.stopAnimating()
+            self.activityIndicator.isHidden = true
+
+            let config = UIImage.SymbolConfiguration(pointSize: 36, weight: .medium)
+            self.iconView.image = UIImage(systemName: "checkmark.circle.fill", withConfiguration: config)
+            self.iconView.tintColor = UIColor.systemGreen
+            self.subtitleLabel.text = message
+        }
+    }
+
+    private func showError(_ message: String) {
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            self.activityIndicator.stopAnimating()
+            self.activityIndicator.isHidden = true
+            self.subtitleLabel.text = message
+        }
+    }
+
+    @objc private func backgroundTapped() {
+        finish()
+    }
+
+    // MARK: - Extraction
+
     private func extractAndSave() {
         guard let item = extensionContext?.inputItems.first as? NSExtensionItem,
               let attachments = item.attachments, !attachments.isEmpty else {
-            finish()
+            showError("Nothing to share.")
+            scheduleFinish(after: 1.5)
             return
         }
 
@@ -41,35 +142,48 @@ class ShareViewController: UIViewController {
 
         for provider in attachments where provider.hasItemConformingToTypeIdentifier(urlType) {
             provider.loadItem(forTypeIdentifier: urlType, options: nil) { [weak self] item, _ in
+                guard let self else { return }
+                var saved = false
                 if let url = item as? URL, !url.isFileURL {
-                    self?.saveURL(url.absoluteString)
+                    self.saveURL(url.absoluteString)
+                    saved = true
                 } else if let str = item as? String, str.hasPrefix("http") {
-                    self?.saveURL(str)
+                    self.saveURL(str)
+                    saved = true
                 }
-                self?.finish()
+                if saved {
+                    self.showSuccess("Ready! Switch to Markdown Mermaid to view.")
+                } else {
+                    self.showError("Couldn't read the shared item.")
+                }
+                self.scheduleFinish(after: 2.0)
             }
             return
         }
 
         for provider in attachments where provider.hasItemConformingToTypeIdentifier(textType) {
             provider.loadItem(forTypeIdentifier: textType, options: nil) { [weak self] item, _ in
+                guard let self else { return }
                 if let text = item as? String {
                     if text.hasPrefix("https://") || text.hasPrefix("http://") {
-                        self?.saveURL(text)
+                        self.saveURL(text)
                     } else {
-                        self?.saveContent(text, filename: "shared.md")
+                        self.saveContent(text, filename: "shared.md")
                     }
+                    self.showSuccess("Ready! Switch to Markdown Mermaid to view.")
+                } else {
+                    self.showError("Couldn't read the shared item.")
                 }
-                self?.finish()
+                self.scheduleFinish(after: 2.0)
             }
             return
         }
 
-        finish()
+        showError("This file type isn't supported.")
+        scheduleFinish(after: 2.0)
     }
 
     private func handleFileItem(_ item: Any?, fallbackName: String) {
-        defer { finish() }
         var content: String?
         var filename = fallbackName
 
@@ -84,10 +198,16 @@ class ShareViewController: UIViewController {
             content = text
         }
 
-        if let content = content {
+        if let content {
             saveContent(content, filename: filename)
+            showSuccess("Ready! Switch to Markdown Mermaid to view.")
+        } else {
+            showError("Couldn't read the file.")
         }
+        scheduleFinish(after: 2.0)
     }
+
+    // MARK: - Persistence
 
     private func saveURL(_ urlString: String) {
         guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
@@ -105,22 +225,15 @@ class ShareViewController: UIViewController {
         defaults.synchronize()
     }
 
-    // Must run on main thread — extensionContext?.open() silently fails on background threads.
-    private func finish() {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self else { return }
-            guard let url = URL(string: "markdownviewer://open") else {
-                self.extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
-                return
-            }
-            self.extensionContext?.open(url) { success in
-                if !success {
-                    // open() not supported on this iOS version — complete normally.
-                    // Content is in App Groups; it will be delivered when the user
-                    // manually switches to Markdown Mermaid.
-                    self.extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
-                }
-            }
+    // MARK: - Dismiss
+
+    private func scheduleFinish(after delay: TimeInterval) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+            self?.finish()
         }
+    }
+
+    private func finish() {
+        extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
     }
 }
