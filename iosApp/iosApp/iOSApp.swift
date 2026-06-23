@@ -4,6 +4,8 @@ import ComposeApp
 
 private let appGroupID = "group.com.markduenas.markdownviewer"
 private let pendingURLKey = "pending_shared_url"
+private let pendingContentKey = "pending_shared_content"
+private let pendingFilenameKey = "pending_shared_filename"
 
 class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication,
@@ -12,37 +14,42 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
-    // Called when another app opens a file or URL with "Open In" / "Open with"
+    // Called when another app opens a file with "Open In" / "Open with"
     func application(_ app: UIApplication, open url: URL,
                      options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
         if url.isFileURL {
-            do {
-                // Coordinate read so sandboxed files from other apps are accessible
-                var readError: NSError?
-                var fileContent: String?
-                NSFileCoordinator().coordinate(readingItemAt: url, error: &readError) { coordURL in
-                    fileContent = try? String(contentsOf: coordURL, encoding: .utf8)
-                }
-                if let content = fileContent {
-                    ContentBridge.shared.deliver(content: content, fileName: url.lastPathComponent)
-                }
+            var fileContent: String?
+            NSFileCoordinator().coordinate(readingItemAt: url, error: nil) { coordURL in
+                fileContent = try? String(contentsOf: coordURL, encoding: .utf8)
+            }
+            if let content = fileContent {
+                ContentBridge.shared.deliver(content: content, fileName: url.lastPathComponent)
             }
             return true
         }
         return false
     }
 
-    // Called on every foreground transition — check if the Share Extension left a pending URL
-    func applicationWillEnterForeground(_ application: UIApplication) {
-        deliverPendingSharedURL()
+    // Fires when the app becomes active — covers both cold launch return and
+    // returning from the share sheet while the app is already foregrounded.
+    func applicationDidBecomeActive(_ application: UIApplication) {
+        deliverPendingShared()
     }
 
-    private func deliverPendingSharedURL() {
-        guard let defaults = UserDefaults(suiteName: appGroupID),
-              let urlString = defaults.string(forKey: pendingURLKey) else { return }
-        defaults.removeObject(forKey: pendingURLKey)
-        defaults.synchronize()
-        ContentBridge.shared.deliver(content: urlString, fileName: urlString)
+    private func deliverPendingShared() {
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+
+        if let urlString = defaults.string(forKey: pendingURLKey) {
+            defaults.removeObject(forKey: pendingURLKey)
+            defaults.synchronize()
+            ContentBridge.shared.deliver(content: urlString, fileName: urlString)
+        } else if let content = defaults.string(forKey: pendingContentKey) {
+            let filename = defaults.string(forKey: pendingFilenameKey) ?? "shared.md"
+            defaults.removeObject(forKey: pendingContentKey)
+            defaults.removeObject(forKey: pendingFilenameKey)
+            defaults.synchronize()
+            ContentBridge.shared.deliver(content: content, fileName: filename)
+        }
     }
 }
 
