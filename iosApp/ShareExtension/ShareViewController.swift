@@ -107,6 +107,15 @@ class ShareViewController: UIViewController {
     }
 
     private func finish() {
-        extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+        // Open the main app to deliver the pending content immediately.
+        // Falls back gracefully — if the open fails, content is still in
+        // App Groups and will be delivered on next foreground transition.
+        if let url = URL(string: "markdownviewer://open") {
+            extensionContext?.open(url, completionHandler: { [weak self] _ in
+                self?.extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+            })
+        } else {
+            extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+        }
     }
 }

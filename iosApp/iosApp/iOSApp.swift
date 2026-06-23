@@ -14,9 +14,15 @@ class AppDelegate: NSObject, UIApplicationDelegate {
         return true
     }
 
-    // Called when another app opens a file with "Open In" / "Open with"
+    // Called when another app opens a file with "Open In", or when the Share
+    // Extension opens markdownviewer://open to bring us to the foreground.
     func application(_ app: UIApplication, open url: URL,
                      options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {
+        if url.scheme == "markdownviewer" {
+            // Triggered by the Share Extension — content is already in App Groups,
+            // applicationDidBecomeActive will deliver it.
+            return true
+        }
         if url.isFileURL {
             var fileContent: String?
             NSFileCoordinator().coordinate(readingItemAt: url, error: nil) { coordURL in

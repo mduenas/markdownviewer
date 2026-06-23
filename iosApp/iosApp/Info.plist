@@ -52,5 +52,16 @@
 	<false/>
 	<key>LSSupportsOpeningDocumentsInPlace</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.markduenas.markdownviewer.markdownviewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>markdownviewer</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>
