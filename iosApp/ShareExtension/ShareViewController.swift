@@ -103,6 +103,10 @@ class ShareViewController: UIViewController {
             guard let self else { return }
             self.activityIndicator.stopAnimating()
             self.activityIndicator.isHidden = true
+
+            let config = UIImage.SymbolConfiguration(pointSize: 36, weight: .medium)
+            self.iconView.image = UIImage(systemName: "exclamationmark.triangle", withConfiguration: config)
+            self.iconView.tintColor = UIColor.systemRed
             self.subtitleLabel.text = message
         }
     }
@@ -143,16 +147,18 @@ class ShareViewController: UIViewController {
         for provider in attachments where provider.hasItemConformingToTypeIdentifier(urlType) {
             provider.loadItem(forTypeIdentifier: urlType, options: nil) { [weak self] item, _ in
                 guard let self else { return }
-                var saved = false
+                var urlString: String?
                 if let url = item as? URL, !url.isFileURL {
-                    self.saveURL(url.absoluteString)
-                    saved = true
+                    urlString = url.absoluteString
                 } else if let str = item as? String, str.hasPrefix("http") {
-                    self.saveURL(str)
-                    saved = true
+                    urlString = str
                 }
-                if saved {
-                    self.showSuccess("Ready! Switch to Markdown Mermaid to view.")
+                if let urlString {
+                    if self.saveURL(urlString) {
+                        self.showSuccess("Ready! Switch to Markdown Mermaid to view.")
+                    } else {
+                        self.showError("App Groups not configured. Please reinstall.")
+                    }
                 } else {
                     self.showError("Couldn't read the shared item.")
                 }
@@ -165,12 +171,17 @@ class ShareViewController: UIViewController {
             provider.loadItem(forTypeIdentifier: textType, options: nil) { [weak self] item, _ in
                 guard let self else { return }
                 if let text = item as? String {
+                    let saved: Bool
                     if text.hasPrefix("https://") || text.hasPrefix("http://") {
-                        self.saveURL(text)
+                        saved = self.saveURL(text)
                     } else {
-                        self.saveContent(text, filename: "shared.md")
+                        saved = self.saveContent(text, filename: "shared.md")
                     }
-                    self.showSuccess("Ready! Switch to Markdown Mermaid to view.")
+                    if saved {
+                        self.showSuccess("Ready! Switch to Markdown Mermaid to view.")
+                    } else {
+                        self.showError("App Groups not configured. Please reinstall.")
+                    }
                 } else {
                     self.showError("Couldn't read the shared item.")
                 }
@@ -199,8 +210,11 @@ class ShareViewController: UIViewController {
         }
 
         if let content {
-            saveContent(content, filename: filename)
-            showSuccess("Ready! Switch to Markdown Mermaid to view.")
+            if saveContent(content, filename: filename) {
+                showSuccess("Ready! Switch to Markdown Mermaid to view.")
+            } else {
+                showError("App Groups not configured. Please reinstall.")
+            }
         } else {
             showError("Couldn't read the file.")
         }
@@ -209,20 +223,24 @@ class ShareViewController: UIViewController {
 
     // MARK: - Persistence
 
-    private func saveURL(_ urlString: String) {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+    @discardableResult
+    private func saveURL(_ urlString: String) -> Bool {
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return false }
         defaults.set(urlString, forKey: pendingURLKey)
         defaults.removeObject(forKey: pendingContentKey)
         defaults.removeObject(forKey: pendingFilenameKey)
         defaults.synchronize()
+        return true
     }
 
-    private func saveContent(_ content: String, filename: String) {
-        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+    @discardableResult
+    private func saveContent(_ content: String, filename: String) -> Bool {
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return false }
         defaults.set(content, forKey: pendingContentKey)
         defaults.set(filename, forKey: pendingFilenameKey)
         defaults.removeObject(forKey: pendingURLKey)
         defaults.synchronize()
+        return true
     }
 
     // MARK: - Dismiss
