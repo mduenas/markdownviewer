@@ -39,7 +39,11 @@ class AppDelegate: NSObject, UIApplicationDelegate {
     // Fires when the app becomes active — covers both cold launch return and
     // returning from the share sheet while the app is already foregrounded.
     func applicationDidBecomeActive(_ application: UIApplication) {
-        deliverPendingShared()
+        // Small delay so the share extension's UserDefaults.synchronize() has
+        // time to flush to the shared App Groups container before we read it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+            self.deliverPendingShared()
+        }
     }
 
     private func deliverPendingShared() {

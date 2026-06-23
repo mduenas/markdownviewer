@@ -25,7 +25,6 @@ class ShareViewController: UIViewController {
         let urlType      = UTType.url.identifier
         let textType     = UTType.plainText.identifier
 
-        // Priority: markdown file > generic file URL > web URL > plain text
         for provider in attachments where provider.hasItemConformingToTypeIdentifier(markdownType) {
             provider.loadItem(forTypeIdentifier: markdownType, options: nil) { [weak self] item, _ in
                 self?.handleFileItem(item, fallbackName: "shared.md")
@@ -91,31 +90,37 @@ class ShareViewController: UIViewController {
     }
 
     private func saveURL(_ urlString: String) {
-        let defaults = UserDefaults(suiteName: appGroupID)
-        defaults?.set(urlString, forKey: pendingURLKey)
-        defaults?.removeObject(forKey: pendingContentKey)
-        defaults?.removeObject(forKey: pendingFilenameKey)
-        defaults?.synchronize()
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+        defaults.set(urlString, forKey: pendingURLKey)
+        defaults.removeObject(forKey: pendingContentKey)
+        defaults.removeObject(forKey: pendingFilenameKey)
+        defaults.synchronize()
     }
 
     private func saveContent(_ content: String, filename: String) {
-        let defaults = UserDefaults(suiteName: appGroupID)
-        defaults?.set(content, forKey: pendingContentKey)
-        defaults?.set(filename, forKey: pendingFilenameKey)
-        defaults?.removeObject(forKey: pendingURLKey)
-        defaults?.synchronize()
+        guard let defaults = UserDefaults(suiteName: appGroupID) else { return }
+        defaults.set(content, forKey: pendingContentKey)
+        defaults.set(filename, forKey: pendingFilenameKey)
+        defaults.removeObject(forKey: pendingURLKey)
+        defaults.synchronize()
     }
 
+    // Must run on main thread — extensionContext?.open() silently fails on background threads.
     private func finish() {
-        // Open the main app to deliver the pending content immediately.
-        // Falls back gracefully — if the open fails, content is still in
-        // App Groups and will be delivered on next foreground transition.
-        if let url = URL(string: "markdownviewer://open") {
-            extensionContext?.open(url, completionHandler: { [weak self] _ in
-                self?.extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
-            })
-        } else {
-            extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            guard let url = URL(string: "markdownviewer://open") else {
+                self.extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+                return
+            }
+            self.extensionContext?.open(url) { success in
+                if !success {
+                    // open() not supported on this iOS version — complete normally.
+                    // Content is in App Groups; it will be delivered when the user
+                    // manually switches to Markdown Mermaid.
+                    self.extensionContext?.completeRequest(returningItems: [], completionHandler: nil)
+                }
+            }
         }
     }
 }
