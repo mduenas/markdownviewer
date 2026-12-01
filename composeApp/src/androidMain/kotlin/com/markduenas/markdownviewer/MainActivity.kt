@@ -8,7 +8,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
-import java.io.BufferedReader
+import androidx.lifecycle.lifecycleScope
+import com.markduenas.markdownviewer.model.MAX_DOCUMENT_CHARS
+import java.io.Reader
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+private const val READ_BUFFER_CHARS = 8192
+private const val TOO_LARGE_MESSAGE = "# File too large\n\nThis file is larger than 10 MB and can't be opened."
 
 object IntentContentHolder {
     var initialContent: String? = null
@@ -66,17 +74,40 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun loadContentFromUri(uri: Uri, warm: Boolean = false) {
-        try {
-            val content = contentResolver.openInputStream(uri)?.use { inputStream ->
-                inputStream.bufferedReader().use(BufferedReader::readText)
-            }
+    /**
+     * Reads the file off the main thread, then hands it to the Compose UI through
+     * [ContentBridge], which holds it until the UI is listening (cold start) or
+     * delivers it immediately (warm start).
+     */
+    private fun loadContentFromUri(uri: Uri, @Suppress("UNUSED_PARAMETER") warm: Boolean = false) {
+        lifecycleScope.launch {
+            val content = withContext(Dispatchers.IO) { readBounded(uri) }
             if (content != null) {
-                deliverContent(content, uri.lastPathSegment ?: "Unknown", warm)
+                ContentBridge.deliver(content = content, fileName = uri.lastPathSegment ?: "Unknown")
+            }
+        }
+    }
+
+    private fun readBounded(uri: Uri): String? {
+        return try {
+            contentResolver.openInputStream(uri)?.use { stream ->
+                stream.bufferedReader().use { reader -> readUpTo(reader, MAX_DOCUMENT_CHARS) }
             }
         } catch (e: Exception) {
             e.printStackTrace()
+            null
         }
+    }
+
+    private fun readUpTo(reader: Reader, limit: Int): String {
+        val out = StringBuilder()
+        val buffer = CharArray(READ_BUFFER_CHARS)
+        while (out.length <= limit) {
+            val count = reader.read(buffer)
+            if (count < 0) break
+            out.append(buffer, 0, count)
+        }
+        return if (out.length > limit) TOO_LARGE_MESSAGE else out.toString()
     }
 
     private fun deliverContent(content: String, fileName: String, warm: Boolean) {

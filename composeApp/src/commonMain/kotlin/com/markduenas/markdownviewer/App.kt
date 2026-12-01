@@ -13,8 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
@@ -40,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -51,6 +52,9 @@ import com.markduenas.markdownviewer.data.RecentItemsRepository
 import com.markduenas.markdownviewer.data.UrlFetcher
 import com.markduenas.markdownviewer.data.rememberKeyValueStorage
 import com.markduenas.markdownviewer.model.ContentSource
+import com.markduenas.markdownviewer.model.MarkdownChunk
+import com.markduenas.markdownviewer.model.isWithinSizeLimit
+import com.markduenas.markdownviewer.model.splitIntoChunks
 import com.markduenas.markdownviewer.model.RecentItem
 import com.markduenas.markdownviewer.model.RecentItemType
 import com.markduenas.markdownviewer.model.ViewerState
@@ -60,6 +64,7 @@ import com.markduenas.markdownviewer.model.TocEntry
 import com.markduenas.markdownviewer.ui.components.EmptyState
 import com.markduenas.markdownviewer.ui.components.ErrorDisplay
 import com.markduenas.markdownviewer.ui.components.LoadingIndicator
+import com.markduenas.markdownviewer.ui.components.scrollToOffset
 import com.markduenas.markdownviewer.ui.components.MarkdownContent
 import com.markduenas.markdownviewer.ui.components.SearchBar
 import com.markduenas.markdownviewer.ui.components.TocDrawerContent
@@ -76,7 +81,9 @@ import io.github.vinceglb.filekit.path
 import io.github.vinceglb.filekit.readString
 import com.markduenas.markdownviewer.analytics.Analytics
 import com.markduenas.markdownviewer.data.ShareHelper
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.ui.tooling.preview.Preview
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,7 +104,7 @@ fun App() {
 
             val coroutineScope = rememberCoroutineScope()
             val urlFetcher = remember { UrlFetcher() }
-            val scrollState = rememberScrollState()
+            val listState = rememberLazyListState()
 
             // Recent items storage
             val storage = rememberKeyValueStorage()
@@ -182,7 +189,7 @@ fun App() {
 
             // Reset scroll position when content changes
             LaunchedEffect(viewerState.content) {
-                scrollState.scrollTo(0)
+                listState.scrollToItem(0)
             }
 
             // File picker launcher
@@ -192,21 +199,44 @@ fun App() {
             ) { file: PlatformFile? ->
                 file?.let {
                     coroutineScope.launch {
-                        val content = it.readString()
+                        val savedScale = viewerState.fontScale
                         val source = ContentSource.LocalFile(
-                            path = it.path ?: "",
+                            path = it.path,
                             name = it.name
                         )
-                        val savedScale = viewerState.fontScale
-                        viewerState = ViewerState(
-                            source = source,
-                            content = content,
-                            fontScale = savedScale
-                        )
-                        addToRecent(source, content)
-                        Analytics.logFileOpened(it.name, "file_picker")
+                        val content = try {
+                            it.readString()
+                        } catch (e: Exception) {
+                            null
+                        }
+                        if (content == null || !isWithinSizeLimit(content)) {
+                            viewerState = ViewerState(
+                                source = source,
+                                error = if (content == null) "Could not read this file." else "This file is larger than 10 MB and can't be opened.",
+                                fontScale = savedScale
+                            )
+                            Analytics.logError("file_open_failed", it.name)
+                        } else {
+                            viewerState = ViewerState(
+                                source = source,
+                                content = content,
+                                fontScale = savedScale
+                            )
+                            addToRecent(source, content)
+                            Analytics.logFileOpened(it.name, "file_picker")
+                        }
                     }
                 }
+            }
+
+            // Document chunks for lazy rendering, split off the main thread
+            val chunks by produceState(emptyList<MarkdownChunk>(), viewerState.content) {
+                value = emptyList()
+                value = withContext(Dispatchers.Default) { splitIntoChunks(viewerState.content) }
+            }
+
+            fun jumpToOffset(offset: Int) {
+                coroutineScope.launch { listState.scrollToOffset(chunks, offset) }
             }
 
             // TOC entries list
@@ -243,11 +273,9 @@ fun App() {
             }
 
             // Scroll to highlighted match
-            LaunchedEffect(viewerState.searchCurrentIndex) {
-                if (matches.isNotEmpty() && viewerState.searchCurrentIndex in matches.indices && viewerState.content.isNotEmpty()) {
-                    val matchPos = matches[viewerState.searchCurrentIndex]
-                    val estimatedPosition = ((matchPos.toFloat() / viewerState.content.length) * scrollState.maxValue).toInt()
-                    scrollState.animateScrollTo(estimatedPosition)
+            LaunchedEffect(viewerState.searchCurrentIndex, chunks) {
+                if (matches.isNotEmpty() && viewerState.searchCurrentIndex in matches.indices) {
+                    listState.scrollToOffset(chunks, matches[viewerState.searchCurrentIndex])
                 }
             }
 
@@ -261,13 +289,8 @@ fun App() {
                         TocDrawerContent(
                             tocEntries = tocEntries,
                             onEntryClick = { entry ->
-                                coroutineScope.launch {
-                                    drawerState.close()
-                                    if (viewerState.content.isNotEmpty()) {
-                                        val estimatedPosition = ((entry.characterOffset.toFloat() / viewerState.content.length) * scrollState.maxValue).toInt()
-                                        scrollState.animateScrollTo(estimatedPosition)
-                                    }
-                                }
+                                coroutineScope.launch { drawerState.close() }
+                                jumpToOffset(entry.characterOffset)
                             }
                         )
                     }
@@ -424,6 +447,9 @@ fun App() {
                                     }
                                 )
                             }
+                            viewerState.hasContent && chunks.isEmpty() -> {
+                                LoadingIndicator()
+                            }
                             viewerState.hasContent -> {
                                 val isUrl = viewerState.source is ContentSource.RemoteUrl
 
@@ -439,8 +465,8 @@ fun App() {
                                             modifier = modifier
                                         ) {
                                             MarkdownContent(
-                                                content = viewerState.content,
-                                                scrollState = scrollState,
+                                                chunks = chunks,
+                                                listState = listState,
                                                 searchQuery = viewerState.searchQuery,
                                                 highlightIndex = viewerState.searchCurrentIndex,
                                                 matches = matches,
@@ -450,8 +476,8 @@ fun App() {
                                         }
                                     } else {
                                         MarkdownContent(
-                                            content = viewerState.content,
-                                            scrollState = scrollState,
+                                            chunks = chunks,
+                                            listState = listState,
                                             searchQuery = viewerState.searchQuery,
                                             highlightIndex = viewerState.searchCurrentIndex,
                                             matches = matches,
@@ -476,12 +502,7 @@ fun App() {
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .clickable {
-                                                            coroutineScope.launch {
-                                                                if (viewerState.content.isNotEmpty()) {
-                                                                    val estimatedPosition = ((entry.characterOffset.toFloat() / viewerState.content.length) * scrollState.maxValue).toInt()
-                                                                    scrollState.animateScrollTo(estimatedPosition)
-                                                                }
-                                                            }
+                                                            jumpToOffset(entry.characterOffset)
                                                         }
                                                         .padding(start = (entry.level * 8).dp, top = 4.dp, bottom = 4.dp, end = 4.dp),
                                                     style = MaterialTheme.typography.bodySmall
