@@ -22,3 +22,4 @@ node_modules/
 # CocoaPods
 iosApp/Pods/
 notarization.properties
+.codex/
