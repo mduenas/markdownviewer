@@ -86,6 +86,32 @@ class TocEntryTest {
     }
 
     @Test
+    fun inlineCodeSpanWithThreeBackticksDoesNotOpenFence() {
+        // CommonMark: a backtick fence's info string may not contain backticks.
+        val content = "# One\n```code```\n# Two\n"
+        assertEquals(listOf("One", "Two"), parseToc(content).map { it.title })
+    }
+
+    @Test
+    fun tildeFenceInfoStringMayContainBackticks() {
+        val content = "~~~ a`b`\n# inside\n~~~\n# After\n"
+        assertEquals(listOf("After"), parseToc(content).map { it.title })
+    }
+
+    @Test
+    fun closingFenceIndentedFourSpacesIsStillCode() {
+        // CommonMark: a closing fence may be indented at most three spaces.
+        val content = "```\n    ```\n# inside\n```\n# After\n"
+        assertEquals(listOf("After"), parseToc(content).map { it.title })
+    }
+
+    @Test
+    fun closingFenceIndentedThreeSpacesClosesBlock() {
+        val content = "```\n# inside\n   ```  \n# After\n"
+        assertEquals(listOf("After"), parseToc(content).map { it.title })
+    }
+
+    @Test
     fun unclosedFenceHidesRestOfDocument() {
         // CommonMark: an unclosed fence runs to the end of the document.
         val content = "# Before\n```\n# inside\n"
