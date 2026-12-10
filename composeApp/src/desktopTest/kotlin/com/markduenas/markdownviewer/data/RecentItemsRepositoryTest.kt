@@ -2,7 +2,7 @@ package com.markduenas.markdownviewer.data
 
 import com.markduenas.markdownviewer.model.RecentItem
 import com.markduenas.markdownviewer.model.RecentItemType
-import kotlin.test.AfterTest
+import java.util.prefs.AbstractPreferences
 import kotlin.test.BeforeTest
 import kotlin.test.Ignore
 import kotlin.test.Test
@@ -12,25 +12,18 @@ import kotlin.test.assertTrue
 
 /**
  * Runs on desktop because KeyValueStorage is an `expect class` with no common seam for a fake.
- * The desktop actual writes to java.util.prefs, so the stored list is saved before each test
- * and put back afterwards.
+ * Each test gets its own in-memory Preferences node, so the real desktop Recent list is never
+ * read or written, even if a test run is interrupted.
  */
 class RecentItemsRepositoryTest {
 
-    private val storage = KeyValueStorage()
-    private lateinit var saved: String
+    private lateinit var storage: KeyValueStorage
     private lateinit var repository: RecentItemsRepository
 
     @BeforeTest
     fun setUp() {
-        saved = storage.getString(KEY, "[]")
-        storage.putString(KEY, "[]")
+        storage = KeyValueStorage(InMemoryPreferences())
         repository = RecentItemsRepository(storage)
-    }
-
-    @AfterTest
-    fun tearDown() {
-        storage.putString(KEY, saved)
     }
 
     private fun file(path: String, lastOpened: Long, content: String? = "# $path") =
@@ -134,5 +127,19 @@ class RecentItemsRepositoryTest {
     private companion object {
         // Mirrors RecentItemsRepository's private storage key.
         const val KEY = "recent_items"
+    }
+
+    /** A root Preferences node kept only in memory; it never touches the user's backing store. */
+    private class InMemoryPreferences : AbstractPreferences(null, "") {
+        private val values = mutableMapOf<String, String>()
+        override fun putSpi(key: String, value: String) { values[key] = value }
+        override fun getSpi(key: String): String? = values[key]
+        override fun removeSpi(key: String) { values.remove(key) }
+        override fun removeNodeSpi() = Unit
+        override fun keysSpi(): Array<String> = values.keys.toTypedArray()
+        override fun childrenNamesSpi(): Array<String> = emptyArray()
+        override fun childSpi(name: String): AbstractPreferences = throw UnsupportedOperationException()
+        override fun syncSpi() = Unit
+        override fun flushSpi() = Unit
     }
 }
