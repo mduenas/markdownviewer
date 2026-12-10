@@ -2,9 +2,9 @@ package com.markduenas.markdownviewer.data
 
 import java.util.prefs.Preferences
 
-actual class KeyValueStorage {
-    private val prefs = Preferences.userRoot().node("com/markduenas/markdownviewer")
-
+actual class KeyValueStorage(
+    private val prefs: Preferences = Preferences.userRoot().node("com/markduenas/markdownviewer")
+) {
     actual fun getString(key: String, defaultValue: String): String =
         prefs.get(key, defaultValue)
 

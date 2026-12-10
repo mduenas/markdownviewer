@@ -104,6 +104,8 @@ kotlin {
 
         commonTest.dependencies {
             implementation(libs.kotlin.test)
+            implementation(libs.kotlinx.coroutines.test)
+            implementation(libs.ktor.client.mock)
         }
 
         // Compose UI tests run on desktop (JVM). Android would need Robolectric or an
