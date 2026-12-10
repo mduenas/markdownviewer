@@ -12,8 +12,16 @@ fun parseToc(content: String): List<TocEntry> {
     var currentOffset = 0
     val headingRegex = Regex("^(#{1,6})\\s+(.+)$")
 
+    var fence: String? = null
+
     for (line in lines) {
-        val match = headingRegex.matchEntire(line)
+        val openFence = fence
+        val match = if (openFence == null) headingRegex.matchEntire(line) else null
+        if (openFence == null) {
+            fence = fenceMarker(line)
+        } else if (closesFence(line, openFence)) {
+            fence = null
+        }
         if (match != null) {
             val level = match.groupValues[1].length
             val title = match.groupValues[2].trim()

@@ -67,7 +67,7 @@ private fun findChunkStarts(content: String, targetChars: Int): List<Int> {
 }
 
 /** Returns the fence run (e.g. "```") if [line] opens a fenced code block. */
-private fun fenceMarker(line: String): String? {
+internal fun fenceMarker(line: String): String? {
     val trimmed = line.trimStart()
     if (line.length - trimmed.length > 3) return null
     val ch = trimmed.firstOrNull() ?: return null
@@ -76,7 +76,7 @@ private fun fenceMarker(line: String): String? {
     return if (run.length >= 3) run else null
 }
 
-private fun closesFence(line: String, marker: String): Boolean {
+internal fun closesFence(line: String, marker: String): Boolean {
     val trimmed = line.trim()
     return trimmed.length >= marker.length && trimmed.all { it == marker[0] }
 }
