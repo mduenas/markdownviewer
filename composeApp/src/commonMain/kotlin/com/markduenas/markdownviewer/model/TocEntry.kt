@@ -14,7 +14,8 @@ fun parseToc(content: String): List<TocEntry> {
 
     var fence: String? = null
 
-    for (line in lines) {
+    for (rawLine in lines) {
+        val line = rawLine.removeSuffix("\r")
         val openFence = fence
         val match = if (openFence == null) headingRegex.matchEntire(line) else null
         if (openFence == null) {
@@ -33,7 +34,7 @@ fun parseToc(content: String): List<TocEntry> {
                 )
             )
         }
-        currentOffset += line.length + 1 // +1 for the newline character
+        currentOffset += rawLine.length + 1 // +1 for the newline character
     }
     return entries
 }
