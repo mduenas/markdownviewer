@@ -1,0 +1,62 @@
+name: Tests
+
+# Runs the Android host and desktop (JVM) unit tests on every pull request to main, whatever files the PR
+# touches (no path filter, so test-only, iosApp and workflow changes are covered too).
+# Android/JVM only: iOS is not built here, to keep Actions minutes low.
+#
+# Safety:
+#   - Read-only token (contents: read), no secrets are referenced anywhere in this file.
+#   - Never signs, builds a release, uploads or deploys.
+#   - Whether this job is a *required* check on main is a repo setting (Mark's decision).
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    name: Android and common unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+      with:
+        submodules: false
+
+    - name: Set up JDK 17
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'temurin'
+        java-version: '17'
+
+    - name: Setup Gradle
+      uses: gradle/actions/setup-gradle@v4
+
+    - name: Make gradlew executable
+      run: chmod +x ./gradlew
+
+    - name: Run unit tests
+      run: |
+        ./gradlew --no-daemon --continue \
+          :composeApp:testDebugUnitTest \
+          :composeApp:desktopTest
+
+    - name: Upload test reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: unit-test-reports-${{ github.run_number }}
+        path: |
+          composeApp/build/reports/tests/
+        retention-days: 14
+        if-no-files-found: ignore
