@@ -67,18 +67,24 @@ private fun findChunkStarts(content: String, targetChars: Int): List<Int> {
 }
 
 /** Returns the fence run (e.g. "```") if [line] opens a fenced code block. */
-private fun fenceMarker(line: String): String? {
+internal fun fenceMarker(line: String): String? {
     val trimmed = line.trimStart()
     if (line.length - trimmed.length > 3) return null
     val ch = trimmed.firstOrNull() ?: return null
     if (ch != '`' && ch != '~') return null
     val run = trimmed.takeWhile { it == ch }
-    return if (run.length >= 3) run else null
+    if (run.length < 3) return null
+    // A backtick fence's info string may not contain backticks (e.g. "```code```" is inline code).
+    if (ch == '`' && trimmed.indexOf('`', run.length) != -1) return null
+    return run
 }
 
-private fun closesFence(line: String, marker: String): Boolean {
-    val trimmed = line.trim()
-    return trimmed.length >= marker.length && trimmed.all { it == marker[0] }
+/** True when [line] closes a fence opened with [marker]: at most 3 spaces of indent, then a run at least as long. */
+internal fun closesFence(line: String, marker: String): Boolean {
+    val indent = line.takeWhile { it == ' ' }.length
+    if (indent > 3) return false
+    val rest = line.substring(indent).trimEnd()
+    return rest.length >= marker.length && rest.all { it == marker[0] }
 }
 
 /** True when [line] starts a new top-level block and cannot continue a list, quote, table or HTML block. */

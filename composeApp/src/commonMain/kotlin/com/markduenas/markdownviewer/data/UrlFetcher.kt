@@ -3,6 +3,7 @@ package com.markduenas.markdownviewer.data
 import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.bodyAsText
+import io.ktor.http.isSuccess
 
 class UrlFetcher(private val client: HttpClient = createHttpClient()) {
 
@@ -13,6 +14,9 @@ class UrlFetcher(private val client: HttpClient = createHttpClient()) {
 
         val resolvedUrl = transformToRawUrl(url)
         val response = client.get(resolvedUrl)
+        require(response.status.isSuccess()) {
+            "Server returned ${response.status.value} ${response.status.description}"
+        }
 
         val contentLength = response.headers["Content-Length"]?.toLongOrNull() ?: 0
         require(contentLength <= MAX_SIZE_BYTES) {

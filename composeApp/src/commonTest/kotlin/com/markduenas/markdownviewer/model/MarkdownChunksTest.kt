@@ -91,4 +91,67 @@ class MarkdownChunksTest {
         assertTrue(isWithinSizeLimit("x".repeat(1000)))
         assertTrue(!isWithinSizeLimit("x".repeat(MAX_DOCUMENT_CHARS + 1)))
     }
+
+    @Test
+    fun chunkIndexForOffsetOnEmptyListIsZero() {
+        assertEquals(0, chunkIndexForOffset(emptyList(), 42))
+    }
+
+    @Test
+    fun chunkIndexForOffsetClampsOutOfRangeOffsets() {
+        val content = MarkdownFixtures.build(20_000)
+        val chunks = splitIntoChunks(content, targetChars = 2000)
+        assertEquals(0, chunkIndexForOffset(chunks, -5))
+        assertEquals(chunks.lastIndex, chunkIndexForOffset(chunks, content.length + 100))
+    }
+
+    @Test
+    fun blankLinesInsideTildeFenceNeverSplit() {
+        val fence = "~~~\n" + "code\n\n".repeat(30) + "~~~\n\n"
+        val content = "intro\n\n$fence" + "after\n"
+        val chunks = splitIntoChunks(content, targetChars = 10)
+        assertEquals(1, chunks.count { it.text.contains("~~~") })
+    }
+
+    @Test
+    fun orderedListItemsSeparatedByBlankLineStayTogether() {
+        val content = "1. one\n\n2. two\n\n3) three\n\nParagraph\n"
+        val chunks = splitIntoChunks(content, targetChars = 1)
+        assertTrue(chunks.first().text.contains("1. one") && chunks.first().text.contains("3) three"))
+        assertEquals(content, reassemble(content, chunks))
+    }
+
+    @Test
+    fun indentedContinuationAndQuotesStayWithPreviousBlock() {
+        val content = "- item\n\n  continued\n\n> quote\n\n> more quote\n\nNext\n"
+        val chunks = splitIntoChunks(content, targetChars = 1)
+        assertTrue(chunks.none { it.text.startsWith("  continued") })
+        assertTrue(chunks.none { it.text.startsWith("> more quote") })
+    }
+
+    @Test
+    fun boundariesFallOnlyAfterBlankLines() {
+        val content = MarkdownFixtures.build(100_000)
+        val chunks = splitIntoChunks(content, targetChars = 1000)
+        chunks.drop(1).forEach { chunk ->
+            assertTrue(content.substring(0, chunk.start).endsWith("\n\n"), "split at ${chunk.start}")
+        }
+    }
+
+    @Test
+    fun footnoteDefinitionsAreNotCopiedIntoOtherChunks() {
+        val content = "Text[^1].\n\n" + "filler paragraph\n\n".repeat(20) + "[^1]: The note\n"
+        val chunks = splitIntoChunks(content, targetChars = 30)
+        assertTrue(chunks.size > 1)
+        assertEquals(1, chunks.count { it.text.contains("[^1]: The note") })
+    }
+
+    @Test
+    fun linkDefinitionSuffixIsCappedAt200() {
+        val definitions = (1..250).joinToString("\n") { "[r$it]: https://example.com/$it" }
+        val content = "Para\n\n$definitions\n"
+        val text = splitIntoChunks(content).single().text
+        val appended = text.removePrefix(content)
+        assertEquals(200, appended.lines().count { it.startsWith("[r") })
+    }
 }
