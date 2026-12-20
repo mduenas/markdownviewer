@@ -78,6 +78,11 @@ fi
 
 pushd "$REPO_ROOT" >/dev/null
 
+# Per-run truststore + Crashlytics mapping guard (no global JDK/Gradle changes).
+# shellcheck source=lib/gradle-release-guards.sh
+source "$REPO_ROOT/scripts/lib/gradle-release-guards.sh"
+trap release_guards_cleanup EXIT
+
 if [[ ! -x "./gradlew" ]]; then
   chmod +x ./gradlew
 fi
@@ -125,7 +130,26 @@ if [[ -n "${TMP_KEYSTORE:-}" && -n "${ANDROID_KEYSTORE_PASSWORD:-}" && -n "${AND
   )
 fi
 
-"${GRADLE_ARGS[@]}"
+CRASHLYTICS_TASK=":composeApp:uploadCrashlyticsMappingFileRelease"
+gradle_truststore_setup
+GRADLE_ARGS+=("$CRASHLYTICS_TASK" --console=plain ${GRADLE_TRUSTSTORE_ARGS[@]+"${GRADLE_TRUSTSTORE_ARGS[@]}"})
+GRADLE_LOG="$(release_guards_mktemp_log)"
+if ! "${GRADLE_ARGS[@]}" 2>&1 | tee "$GRADLE_LOG"; then
+  if grep -q 'PKIX path building failed' "$GRADLE_LOG"; then
+    echo "Gradle failed on a TLS trust error (PKIX), probably a TLS-intercepting proxy." >&2
+    echo "Re-run outside the proxy, or set GRADLE_EXTRA_CA_FILE to the proxy's CA PEM." >&2
+  fi
+  popd >/dev/null
+  exit 1
+fi
+if ! require_crashlytics_upload "$GRADLE_LOG" "$CRASHLYTICS_TASK"; then
+  if [[ "$SKIP_UPLOAD" == "true" ]]; then
+    echo "WARNING: continuing only because --skip-upload is set (nothing goes to Play)." >&2
+  else
+    popd >/dev/null
+    exit 1
+  fi
+fi
 
 AAB_PATH="$(find composeApp/build/outputs/bundle/release -name '*.aab' | sort | tail -1)"
 if [[ -z "$AAB_PATH" ]]; then
